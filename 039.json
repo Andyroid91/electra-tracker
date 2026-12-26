@@ -5,6 +5,166 @@
       "heure": "14:00"
     },
     {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Dim 27",
+      "date": "2026-12-27",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "03:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Dim 27",
+      "date": "2026-12-27",
+      "puissance": "300 kW",
+      "debut": "22:00",
+      "fin": "00:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Lun 28",
+      "date": "2026-12-28",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "03:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Lun 28",
+      "date": "2026-12-28",
+      "puissance": "300 kW",
+      "debut": "22:00",
+      "fin": "00:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Mar 29",
+      "date": "2026-12-29",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "05:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Mer 30",
+      "date": "2026-12-30",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "05:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Jeu 31",
+      "date": "2026-12-31",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "05:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Ven 1",
+      "date": "2027-01-01",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "05:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Courcouronnes Del Arte",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "05:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Dim 27",
+      "date": "2026-12-27",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "07:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Lun 28",
+      "date": "2026-12-28",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "07:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Mar 29",
+      "date": "2026-12-29",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "07:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Mer 30",
+      "date": "2026-12-30",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "06:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Jeu 31",
+      "date": "2026-12-31",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "06:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Ven 1",
+      "date": "2027-01-01",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "06:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry Novotel",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "300 kW",
+      "debut": "02:00",
+      "fin": "07:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
       "ville": "Évry-Courcouronnes",
       "jour": "Sam 26",
       "date": "2026-12-26",
@@ -72,7 +232,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -82,7 +242,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -92,7 +252,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -102,7 +262,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -112,7 +272,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -122,7 +282,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -132,7 +292,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -142,7 +302,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -152,7 +312,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -162,7 +322,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -172,7 +332,7 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     },
     {
       "ville": "Évry-Courcouronnes",
@@ -182,7 +342,68 @@
       "debut": "22:00",
       "fin": "00:00",
       "prix": 0.39,
-      "observe_le": "2026-12-26T23:38:15.317742+01:00"
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "22 kW",
+      "debut": "00:00",
+      "fin": "02:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "22 kW",
+      "debut": "04:00",
+      "fin": "06:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "22 kW",
+      "debut": "22:00",
+      "fin": "00:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "300 kW",
+      "debut": "00:00",
+      "fin": "02:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "300 kW",
+      "debut": "04:00",
+      "fin": "06:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
+    },
+    {
+      "ville": "Évry-Courcouronnes",
+      "jour": "Sam 2",
+      "date": "2027-01-02",
+      "puissance": "300 kW",
+      "debut": "22:00",
+      "fin": "00:00",
+      "prix": 0.39,
+      "observe_le": "2026-12-27T00:23:16.896140+01:00"
     }
-  ]
+  ],
+  "maj": "2026-12-27T00:23:16.896140+01:00"
 }

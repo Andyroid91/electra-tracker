@@ -232,18 +232,17 @@ with sync_playwright() as p:
 
         print(f"\nJour : {day['label']}")
 
-        day_button = find_control(
-            page,
-            day["label"]
-        )
-
-        if day_button is None:
-            raise RuntimeError(
-                f"Bouton introuvable : {day['label']}"
+        
+        day_button = page.get_by_text(
+            re.compile(
+                rf"^{re.escape(day['jour'])}\s+"
+                rf"{day['date'].split('-')[2]}$"
             )
+        ).first
 
-        day_button.click()
-        page.wait_for_timeout(1500)
+        day_button.click(timeout=10000)
+        page.wait_for_timeout(2500)
+
 
         # Parcours des puissances
         for power in POWERS:

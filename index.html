@@ -5,17 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Electra à 0,39 €</title>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,sans-serif}
-body{max-width:34rem;margin:auto;padding:1rem}
-h1{font-size:2rem;margin:.2rem 0}
-h2{font-size:1.1rem;border-bottom:3px solid #12844f;margin-top:1.6rem}
-select{width:100%;font:inherit;padding:.6rem}
-li{font-size:1.3rem;padding:.2rem 0;font-variant-numeric:tabular-nums}
-ul{list-style:none;padding:0}
+:root{color-scheme:light dark;--bg:#eef4f1;--card:#fff;--fg:#10261d;--soft:#5b7268;--on:#0f9d63;--track:#dde8e2}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1713;--card:#15241d;--fg:#eaf5ef;--soft:#9ab3a8;--on:#35d08f;--track:#263a31}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:34rem;margin:auto;padding:1.25rem 1rem}
+h1{font-size:3.2rem;letter-spacing:-.03em;margin:0;font-variant-numeric:tabular-nums}
+h1 small{display:block;font-size:1rem;letter-spacing:0;font-weight:500;color:var(--soft)}
+select{width:100%;font:inherit;font-weight:600;color:inherit;background:var(--card);border:2px solid var(--on);border-radius:999px;padding:.7rem 1rem;margin-top:1rem}
+#m{color:var(--soft);font-size:.85rem}
+section{background:var(--card);border-radius:16px;padding:1rem;margin:.8rem 0}
+h2{font-size:1rem;margin:0 0 .7rem}
+h2::first-letter{text-transform:uppercase}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;background:var(--on)}
+.scale{display:flex;justify-content:space-between;font-size:.7rem;color:var(--soft);margin:.2rem 0 .7rem}
+ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.4rem}
+li{border:1px solid var(--on);border-radius:8px;padding:.3rem .6rem;font-weight:600;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
-<h1>Recharge à 0,39 €</h1>
+<h1>0,39 €<small>par kWh : quand recharger chez Electra (300 kW)</small></h1>
 <select id="s" aria-label="Station"></select>
 <p id="m">Chargement…</p>
 <div id="o"></div>
@@ -30,9 +38,17 @@ function draw(){
     .forEach(s=>(days[s.date]??=[]).push(s));
   $('o').replaceChildren();
   for(const d of Object.keys(days).sort()){
-    const ul=document.createElement('ul');
-    days[d].sort((a,b)=>a.debut.localeCompare(b.debut)).forEach(s=>ul.append(el('li',s.debut+' – '+s.fin)));
-    $('o').append(el('h2',new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})),ul);
+    const ul=el('ul',''), bar=el('div',''), sec=el('section',''), scale=el('div','');
+    bar.className='bar'; scale.className='scale';
+    ['0 h','6 h','12 h','18 h','24 h'].forEach(t=>scale.append(el('span',t)));
+    const h=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
+    days[d].sort((a,b)=>a.debut.localeCompare(b.debut)).forEach(x=>{
+      const i=el('i',''), from=h(x.debut), to=h(x.fin)||24;
+      i.style.left=from/24*100+'%'; i.style.width=(to-from)/24*100+'%';
+      bar.append(i); ul.append(el('li',x.debut+' – '+x.fin));
+    });
+    sec.append(el('h2',new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})),bar,scale,ul);
+    $('o').append(sec);
   }
   if(!$('o').children.length)$('o').textContent='Aucun créneau à 0,39 € relevé pour cette station.';
 }

@@ -1,12 +1,11 @@
-
 import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
-
 
 # --------------------------------------------------
 # CONFIGURATION
@@ -33,489 +32,307 @@ DAYS = {
     "Dim": 6,
 }
 
+ACCEPT_LABELS = ("OK!", "Tout accepter", "Accepter", "Accepter tout")
+
 
 # --------------------------------------------------
 # CHARGEMENT DE L'HISTORIQUE
 # --------------------------------------------------
 
-if OUT.exists():
-    data = json.loads(OUT.read_text(encoding="utf-8"))
-else:
-    data = {"slots": []}
-
-if "slots" not in data:
-    data["slots"] = []
+def load_history(path: Path) -> dict:
+    if not path.exists():
+        return {"slots": []}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {"slots": []}
+    if not isinstance(payload, dict) or not isinstance(payload.get("slots"), list):
+        return {"slots": []}
+    return payload
 
 
 # --------------------------------------------------
 # OUTILS
 # --------------------------------------------------
 
-def normalize(text):
-    return re.sub(r"\s+", " ", text).strip()
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
-def get_date(day_name, day_number, today):
-    """Retrouve la date correspondant au jour affiché."""
-
+def get_date(day_name: str, day_number: int, today) -> str:
     weekday = DAYS[day_name]
-
-    for offset in range(7):
+    for offset in range(8):
         candidate = today + timedelta(days=offset)
-
-        if (
-            candidate.weekday() == weekday
-            and candidate.day == day_number
-        ):
+        if candidate.weekday() == weekday and candidate.day == day_number:
             return candidate.strftime("%Y-%m-%d")
+    raise ValueError(f"Date introuvable : {day_name} {day_number}")
 
-    raise ValueError(
-        f"Date introuvable : {day_name} {day_number}"
+
+def save_debug(page, name: str) -> None:
+    try:
+        page.screenshot(path=name, full_page=True)
+        print(f"Capture enregistrée : {name}")
+    except Exception as error:
+        print(f"Impossible de créer la capture {name} : {error}")
+
+
+def dismiss_axeptio(page, wait_ms: int = 1500) -> None:
+    """Ferme le bandeau Axeptio s'il est présent (page principale ou iframe)."""
+    overlay = page.locator("#axeptio_overlay")
+    if overlay.count() == 0:
+        return
+
+    # Laisser un court instant si le SDK vient de s'injecter
+    page.wait_for_timeout(min(wait_ms, 800))
+
+    scopes = [page, *page.frames]
+    clicked = False
+
+    for scope in scopes:
+        for label in ACCEPT_LABELS:
+            try:
+                btn = scope.get_by_role("button", name=re.compile(rf"^\s*{re.escape(label)}\s*$", re.I))
+                if btn.count() > 0 and btn.first.is_visible():
+                    btn.first.click(force=True, timeout=5000)
+                    clicked = True
+                    break
+            except Exception:
+                continue
+        if clicked:
+            break
+
+    if clicked:
+        page.wait_for_timeout(1000)
+
+    # Si l'overlay intercepte toujours les événements, on le neutralise en dernier recours
+    try:
+        still_blocking = page.evaluate("""
+            () => {
+                const el = document.querySelector('#axeptio_overlay');
+                if (!el) return false;
+                const rect = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const visible = style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+                if (!visible) return false;
+                el.style.pointerEvents = 'none';
+                el.style.display = 'none';
+                const badge = document.querySelector('.axeptio_mount');
+                if (badge) badge.style.pointerEvents = 'none';
+                return true;
+            }
+        """)
+        if still_blocking:
+            print("  Overlay Axeptio neutralisé pour débloquer les clics.")
+    except Exception:
+        pass
+
+
+def safe_click(page, locator, description: str, timeout: int = 15000) -> None:
+    """Clique sur un locator en gérant l'apparition tardive d'Axeptio."""
+    dismiss_axeptio(page, wait_ms=400)
+    try:
+        locator.scroll_into_view_if_needed(timeout=timeout)
+        locator.click(timeout=timeout)
+        return
+    except PlaywrightTimeoutError as err:
+        if "axeptio_overlay" in str(err):
+            print(f"  Clic intercepté par Axeptio sur {description}, nouvelle tentative...")
+            dismiss_axeptio(page, wait_ms=1000)
+            locator.click(force=True, timeout=timeout)
+            return
+        raise
+
+
+def find_power_button(page, power: str):
+    candidates = page.locator('button, [role="button"], [role="tab"]').filter(
+        has_text=re.compile(rf"^\s*{re.escape(power)}\s*$")
     )
-
-
-def find_control(page, expected):
-    """Recherche un bouton visible par son texte."""
-
-    controls = page.locator(
-        'button, [role="button"], [role="tab"]'
-    )
-
-    for i in range(controls.count()):
-        control = controls.nth(i)
-
-        if not control.is_visible():
-            continue
-
-        label = normalize(control.inner_text())
-
-        if label == expected:
-            return control
-
+    count = candidates.count()
+    for i in range(count):
+        ctrl = candidates.nth(i)
+        if ctrl.is_visible():
+            return ctrl
     return None
 
 
-def click_day(page, label):
-    """
-    Clique sur un jour dans le DOM.
-    Fonctionne également si le jour est dans un div ou un span.
-    """
+def click_day(page, label: str) -> None:
+    dismiss_axeptio(page, wait_ms=400)
 
-    result = page.evaluate("""
-        (label) => {
+    target = page.locator('button, [role="button"], [role="tab"], a').filter(
+        has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")
+    )
+    if target.count() > 0:
+        for i in range(target.count()):
+            el = target.nth(i)
+            if el.is_visible():
+                safe_click(page, el, f"jour {label}")
+                page.wait_for_timeout(1200)
+                print(f"  Clic effectué sur {label} (locator)")
+                return
 
-            const normalize = text =>
-                (text || '').replace(/\\s+/g, ' ').trim();
-
-            const elements = [
-                ...document.querySelectorAll(
-                    'button, [role="button"], [role="tab"], ' +
-                    'a, div, span'
-                )
-            ];
-
-            const matches = elements.filter(
-                element =>
-                    normalize(element.innerText) === label
-            );
-
-            if (!matches.length) {
-                return {
-                    success: false,
-                    reason: 'Jour introuvable dans le DOM'
-                };
-            }
-
-            // Privilégier l'élément le plus petit
-            matches.sort((a, b) => {
-                return a.querySelectorAll('*').length -
-                       b.querySelectorAll('*').length;
-            });
-
-            const target = matches[0];
-
-            // Le clic remonte dans le DOM grâce au bubbling
-            target.click();
-
-            return {
-                success: true,
-                tag: target.tagName,
-                className: target.className?.toString() || ''
+    result = page.evaluate(
+        """(label) => {
+            const norm = t => (t || '').replace(/\\s+/g, ' ').trim();
+            const isVisible = el => {
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
             };
-        }
-    """, label)
-
-    if not result["success"]:
-        raise RuntimeError(
-            f"Impossible de cliquer sur {label} : "
-            f"{result['reason']}"
-        )
-
-    print(
-        f"  Clic effectué sur {label} "
-        f"({result['tag']})"
+            const matches = [...document.querySelectorAll('button, [role="button"], [role="tab"], a, div, span')]
+                .filter(el => isVisible(el) && norm(el.innerText) === label)
+                .sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
+            if (!matches.length) return { ok: false };
+            matches[0].scrollIntoView({ block: 'center' });
+            matches[0].click();
+            return { ok: true, tag: matches[0].tagName };
+        }""",
+        label,
     )
+    if not result.get("ok"):
+        raise RuntimeError(f"Impossible de cliquer sur {label}")
 
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(1200)
+    print(f"  Clic effectué sur {label} ({result['tag']})")
 
 
-def extract_slots(page):
-    """Extrait les plages horaires facturées 0,39 €/kWh."""
-
+def extract_slots(page) -> list[dict]:
     text = normalize(page.locator("body").inner_text())
-
     pattern = re.compile(
-        r"(\d{2}:\d{2})\s*[-–]\s*"
-        r"(\d{2}:\d{2})\s+"
-        r"(\d+[,.]\d{2})\s*€\s*/\s*kWh",
-        re.IGNORECASE
+        r"(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})\s+(\d+[,.]\d{2})\s*€\s*/\s*kWh",
+        re.IGNORECASE,
     )
-
     results = []
-
-    for match in pattern.finditer(text):
-
-        start, end, price = match.groups()
-
-        price = float(price.replace(",", "."))
-
+    seen = set()
+    for start, end, raw_price in pattern.findall(text):
+        price = float(raw_price.replace(",", "."))
         if abs(price - TARGET_PRICE) < 0.001:
-
-            results.append({
-                "debut": start,
-                "fin": end,
-                "prix": price
-            })
-
+            key = (start, end, price)
+            if key not in seen:
+                seen.add(key)
+                results.append({"debut": start, "fin": end, "prix": price})
     return results
-
-
-def save_debug(page, name):
-    """Enregistre une capture pour analyser les erreurs."""
-
-    try:
-        page.screenshot(
-            path=name,
-            full_page=True
-        )
-        print(f"Capture enregistrée : {name}")
-    except Exception as error:
-        print(f"Impossible de créer la capture : {error}")
 
 
 # --------------------------------------------------
 # SCRAPING ELECTRA
 # --------------------------------------------------
 
-today = datetime.now(TZ).date()
-observed_at = datetime.now(TZ).isoformat()
+def main() -> None:
+    data = load_history(OUT)
+    today = datetime.now(TZ).date()
+    observed_at = datetime.now(TZ).isoformat()
+    new_slots = []
 
-new_slots = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(locale="fr-FR", timezone_id="Europe/Paris")
+        page = context.new_page()
+        page.set_default_timeout(20000)
 
-with sync_playwright() as p:
-
-    browser = p.chromium.launch(headless=True)
-
-    page = browser.new_page(
-        locale="fr-FR",
-        timezone_id="Europe/Paris"
-    )
-
-    print("Ouverture de la station Electra...")
-
-    try:
-
-        page.goto(
-            URL,
-            wait_until="networkidle",
-            timeout=60000
-        )
-
-        page.wait_for_timeout(5000)
-
-
-        # ------------------------------------------
-        # GESTION DU CONSENTEMENT AXEPTIO
-        # ------------------------------------------
-        
-        print("Vérification du consentement Axeptio...")
-        
+        print("Ouverture de la station Electra...")
         try:
-            axeptio = page.locator("#axeptio_overlay")
-        
-            if axeptio.count() > 0 and axeptio.is_visible():
-        
-                print("Fenêtre Axeptio détectée.")
-        
-                accept_button = page.get_by_text(
-                    "OK!",
-                    exact=True
-                )
-        
-                accept_button.click(
-                    force=True,
-                    timeout=10000
-                )
-        
-                page.wait_for_timeout(3000)
-        
-                if axeptio.is_visible():
-                    raise RuntimeError(
-                        "La fenêtre Axeptio est toujours visible."
-                    )
-        
-                print("Consentement accepté.")
-        
-            else:
-                print("Aucune fenêtre Axeptio visible.")
-        
-        except Exception as error:
-        
-            page.screenshot(
-                path="electra_cookie_debug.png",
-                full_page=True
-            )
-        
-            raise RuntimeError(
-                    f"Impossible de traiter Axeptio : {error}"
-            )
+            page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_load_state("networkidle", timeout=20000)
+        except PlaywrightTimeoutError:
+            print("Avertissement : networkidle incomplet, poursuite de l'analyse.")
 
-        # ------------------------------------------
-        # DETECTION DES 7 JOURS
-        # ------------------------------------------
+        page.wait_for_timeout(2500)
+        dismiss_axeptio(page, wait_ms=2000)
 
-        body_text = page.locator("body").inner_text()
+        try:
+            body_text = page.locator("body").inner_text()
+            day_pattern = re.compile(r"\b(Sam|Dim|Lun|Mar|Mer|Jeu|Ven)\s+(\d{1,2})\b")
 
-        pattern = re.compile(
-            r"\b(Sam|Dim|Lun|Mar|Mer|Jeu|Ven)"
-            r"\s+(\d{1,2})\b"
-        )
-
-        days_to_visit = []
-        detected = set()
-
-        for match in pattern.finditer(body_text):
-
-            day_name = match.group(1)
-            day_number = int(match.group(2))
-
-            label = f"{day_name} {day_number}"
-
-            if label in detected:
-                continue
-
-            detected.add(label)
-
-            days_to_visit.append({
-                "label": label,
-                "jour": day_name,
-                "date": get_date(
-                    day_name,
-                    day_number,
-                    today
-                )
-            })
-
-        print("\nJours détectés :")
-
-        for day in days_to_visit:
-
-            print(
-                f"  {day['label']} -> {day['date']}"
-            )
-
-        if len(days_to_visit) != 7:
-
-            save_debug(page, "electra_debug.png")
-
-            raise RuntimeError(
-                f"7 jours attendus, "
-                f"{len(days_to_visit)} détectés."
-            )
-
-        print("\n7 jours identifiés.")
-
-        # ------------------------------------------
-        # PARCOURS DES JOURS
-        # ------------------------------------------
-
-        for day in days_to_visit:
-
-            print(
-                f"\nJour : {day['label']}"
-            )
-
-            try:
-
-                click_day(
-                    page,
-                    day["label"]
-                )
-
-            except Exception:
-
-                save_debug(
-                    page,
-                    "electra_debug_day.png"
-                )
-
-                raise
-
-            # --------------------------------------
-            # PARCOURS DES PUISSANCES
-            # --------------------------------------
-
-            for power in POWERS:
-
-                print(
-                    f"  Puissance : {power}"
-                )
-
-                power_button = find_control(
-                    page,
-                    power
-                )
-
-                if power_button is None:
-
-                    print(
-                        f"  ATTENTION : bouton "
-                        f"{power} introuvable."
-                    )
-
-                    save_debug(
-                        page,
-                        "electra_debug_power.png"
-                    )
-
+            days_to_visit = []
+            detected = set()
+            for day_name, day_num_str in day_pattern.findall(body_text):
+                day_number = int(day_num_str)
+                label = f"{day_name} {day_number}"
+                if label in detected:
                     continue
+                detected.add(label)
+                days_to_visit.append({
+                    "label": label,
+                    "jour": day_name,
+                    "date": get_date(day_name, day_number, today),
+                })
 
-                power_button.click()
+            print("\nJours détectés :")
+            for day in days_to_visit:
+                print(f"  {day['label']} -> {day['date']}")
 
-                page.wait_for_timeout(2000)
+            if len(days_to_visit) != 7:
+                save_debug(page, "electra_debug.png")
+                raise RuntimeError(f"7 jours attendus, {len(days_to_visit)} détectés.")
 
-                # ----------------------------------
-                # EXTRACTION DES TARIFS
-                # ----------------------------------
+            for day in days_to_visit:
+                print(f"\nJour : {day['label']}")
+                try:
+                    click_day(page, day["label"])
+                except Exception:
+                    save_debug(page, "electra_debug_day.png")
+                    raise
 
-                slots = extract_slots(page)
+                for power in POWERS:
+                    print(f"  Puissance : {power}")
+                    power_button = find_power_button(page, power)
+                    if power_button is None:
+                        print(f"  ATTENTION : bouton {power} introuvable.")
+                        save_debug(page, "electra_debug_power.png")
+                        continue
 
-                print(
-                    f"  Créneaux à 0,39 € trouvés : "
-                    f"{len(slots)}"
-                )
+                    try:
+                        safe_click(page, power_button, f"puissance {power}")
+                    except Exception:
+                        save_debug(page, "electra_debug_power_click.png")
+                        raise
 
-                for slot in slots:
+                    page.wait_for_timeout(1200)
+                    slots = extract_slots(page)
+                    print(f"  Créneaux à 0,39 € trouvés : {len(slots)}")
 
-                    record = {
-                        "jour": day["label"],
-                        "date": day["date"],
-                        "puissance": power,
-                        "debut": slot["debut"],
-                        "fin": slot["fin"],
-                        "prix": slot["prix"],
-                        "observe_le": observed_at
-                    }
+                    for slot in slots:
+                        record = {
+                            "jour": day["label"],
+                            "date": day["date"],
+                            "puissance": power,
+                            "debut": slot["debut"],
+                            "fin": slot["fin"],
+                            "prix": slot["prix"],
+                            "observe_le": observed_at,
+                        }
+                        new_slots.append(record)
+                        print(f"    TROUVÉ : {slot['debut']} - {slot['fin']} : 0,39 €/kWh")
+        finally:
+            browser.close()
 
-                    new_slots.append(record)
+    existing_keys = {
+        (s.get("date"), s.get("puissance"), s.get("debut"), s.get("fin"), s.get("prix"))
+        for s in data["slots"]
+    }
 
-                    print(
-                        f"    TROUVÉ : "
-                        f"{slot['debut']} - "
-                        f"{slot['fin']} : "
-                        f"0,39 €/kWh"
-                    )
+    added = 0
+    for slot in new_slots:
+        key = (slot["date"], slot["puissance"], slot["debut"], slot["fin"], slot["prix"])
+        if key not in existing_keys:
+            data["slots"].append(slot)
+            existing_keys.add(key)
+            added += 1
 
-    finally:
-
-        browser.close()
-
-
-# --------------------------------------------------
-# ENREGISTREMENT SANS DOUBLONS
-# --------------------------------------------------
-
-existing_keys = {
-
-    (
-        s.get("date"),
-        s.get("puissance"),
-        s.get("debut"),
-        s.get("fin"),
-        s.get("prix")
+    data["slots"].sort(
+        key=lambda s: (s.get("date", ""), s.get("puissance", ""), s.get("debut", ""))
     )
 
-    for s in data["slots"]
-}
+    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-added = 0
-
-for slot in new_slots:
-
-    key = (
-        slot["date"],
-        slot["puissance"],
-        slot["debut"],
-        slot["fin"],
-        slot["prix"]
-    )
-
-    if key not in existing_keys:
-
-        data["slots"].append(slot)
-
-        existing_keys.add(key)
-
-        added += 1
+    print("\n--------------------------------")
+    print("SCRAPING TERMINE")
+    print("--------------------------------")
+    print(f"Créneaux détectés : {len(new_slots)}")
+    print(f"Nouveaux créneaux : {added}")
+    print(f"Total historique : {len(data['slots'])}")
+    print(f"Fichier : {OUT}")
 
 
-# ----------------------------------------------
-# TRI DE L'HISTORIQUE
-# ----------------------------------------------
-
-data["slots"].sort(
-    key=lambda s: (
-        s.get("date", ""),
-        s.get("puissance", ""),
-        s.get("debut", "")
-    )
-)
-
-
-# ----------------------------------------------
-# ECRITURE JSON
-# ----------------------------------------------
-
-OUT.write_text(
-    json.dumps(
-        data,
-        ensure_ascii=False,
-        indent=2
-    ),
-    encoding="utf-8"
-)
-
-
-# --------------------------------------------------
-# BILAN
-# --------------------------------------------------
-
-print("\n--------------------------------")
-print("SCRAPING TERMINE")
-print("--------------------------------")
-
-print(
-    f"Créneaux détectés : {len(new_slots)}"
-)
-
-print(
-    f"Nouveaux créneaux : {added}"
-)
-
-print(
-    f"Total historique : {len(data['slots'])}"
-)
-
-print(
-    f"Fichier : {OUT}"
-)
+if __name__ == "__main__":
+    main()

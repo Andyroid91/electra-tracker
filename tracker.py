@@ -233,27 +233,52 @@ with sync_playwright() as p:
 
         page.wait_for_timeout(5000)
 
-        # ------------------------------------------
-        # CONSENTEMENT AUX COOKIES
-        # ------------------------------------------
 
-        try:
+# ------------------------------------------
+# GESTION DU CONSENTEMENT AXEPTIO
+# ------------------------------------------
 
-            page.get_by_role(
-                "button",
-                name=re.compile(r"^OK!$", re.I)
-            ).click(timeout=3000)
+print("Vérification du consentement Axeptio...")
 
-            print("Consentement cookies accepté.")
+try:
+    axeptio = page.locator("#axeptio_overlay")
 
-            page.wait_for_timeout(2000)
+    if axeptio.count() > 0 and axeptio.is_visible():
 
-        except Exception:
+        print("Fenêtre Axeptio détectée.")
 
-            print(
-                "Pas de fenêtre de consentement "
-                "à accepter."
+        accept_button = page.get_by_text(
+            "OK!",
+            exact=True
+        )
+
+        accept_button.click(
+            force=True,
+            timeout=10000
+        )
+
+        page.wait_for_timeout(3000)
+
+        if axeptio.is_visible():
+            raise RuntimeError(
+                "La fenêtre Axeptio est toujours visible."
             )
+
+        print("Consentement accepté.")
+
+    else:
+        print("Aucune fenêtre Axeptio visible.")
+
+except Exception as error:
+
+    page.screenshot(
+        path="electra_cookie_debug.png",
+        full_page=True
+    )
+
+    raise RuntimeError(
+        f"Impossible de traiter Axeptio : {error}"
+    )
 
         # ------------------------------------------
         # DETECTION DES 7 JOURS

@@ -234,51 +234,51 @@ with sync_playwright() as p:
         page.wait_for_timeout(5000)
 
 
-# ------------------------------------------
-# GESTION DU CONSENTEMENT AXEPTIO
-# ------------------------------------------
-
-print("Vérification du consentement Axeptio...")
-
-try:
-    axeptio = page.locator("#axeptio_overlay")
-
-    if axeptio.count() > 0 and axeptio.is_visible():
-
-        print("Fenêtre Axeptio détectée.")
-
-        accept_button = page.get_by_text(
-            "OK!",
-            exact=True
-        )
-
-        accept_button.click(
-            force=True,
-            timeout=10000
-        )
-
-        page.wait_for_timeout(3000)
-
-        if axeptio.is_visible():
-            raise RuntimeError(
-                "La fenêtre Axeptio est toujours visible."
+        # ------------------------------------------
+        # GESTION DU CONSENTEMENT AXEPTIO
+        # ------------------------------------------
+        
+        print("Vérification du consentement Axeptio...")
+        
+        try:
+            axeptio = page.locator("#axeptio_overlay")
+        
+            if axeptio.count() > 0 and axeptio.is_visible():
+        
+                print("Fenêtre Axeptio détectée.")
+        
+                accept_button = page.get_by_text(
+                    "OK!",
+                    exact=True
+                )
+        
+                accept_button.click(
+                    force=True,
+                    timeout=10000
+                )
+        
+                page.wait_for_timeout(3000)
+        
+                if axeptio.is_visible():
+                    raise RuntimeError(
+                        "La fenêtre Axeptio est toujours visible."
+                    )
+        
+                print("Consentement accepté.")
+        
+            else:
+                print("Aucune fenêtre Axeptio visible.")
+        
+        except Exception as error:
+        
+            page.screenshot(
+                path="electra_cookie_debug.png",
+                full_page=True
             )
-
-        print("Consentement accepté.")
-
-    else:
-        print("Aucune fenêtre Axeptio visible.")
-
-except Exception as error:
-
-    page.screenshot(
-        path="electra_cookie_debug.png",
-        full_page=True
-    )
-
-    raise RuntimeError(
-        f"Impossible de traiter Axeptio : {error}"
-    )
+        
+            raise RuntimeError(
+                    f"Impossible de traiter Axeptio : {error}"
+            )
 
         # ------------------------------------------
         # DETECTION DES 7 JOURS

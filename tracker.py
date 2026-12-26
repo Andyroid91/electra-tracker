@@ -10,6 +10,12 @@ OUT = Path("039.json")
 
 data = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"slots": []}
 
+if not OUT.exists():
+    OUT.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        encoding="utf-8"
+    )
+
 # Heure française (Europe/Paris) pour ne pas avoir de décalage UTC
 now = datetime.now(ZoneInfo("Europe/Paris"))
 jours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]

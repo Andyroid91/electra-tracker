@@ -154,59 +154,78 @@ with sync_playwright() as p:
         page.wait_for_timeout(5000)
 
     # Récupération des boutons correspondant aux jours
-    controls = page.locator(
-        'button, [role="button"], [role="tab"]'
+    
+    # ----------------------------------------------
+    # GESTION DU CONSENTEMENT AUX COOKIES
+    # ----------------------------------------------
+
+    try:
+        page.get_by_role(
+            "button",
+            name=re.compile(r"^OK!$", re.I)
+        ).click(timeout=3000)
+
+        print("Consentement cookies accepté.")
+        page.wait_for_timeout(2000)
+
+    except Exception:
+        print("Pas de fenêtre de consentement à accepter.")
+
+    # ----------------------------------------------
+    # DETECTION DES 7 JOURS
+    # ----------------------------------------------
+
+    body_text = page.locator("body").inner_text()
+
+    pattern = re.compile(
+        r"\b(Sam|Dim|Lun|Mar|Mer|Jeu|Ven)"
+        r"\s+(\d{1,2})\b"
     )
 
     days_to_visit = []
+    detected = set()
 
-    for i in range(controls.count()):
-        control = controls.nth(i)
+    for match in pattern.finditer(body_text):
 
-        if not control.is_visible():
+        day_name = match.group(1)
+        day_number = int(match.group(2))
+
+        label = f"{day_name} {day_number}"
+
+        if label in detected:
             continue
 
-        label = normalize(control.inner_text())
+        detected.add(label)
 
-        match = re.fullmatch(
-            r"(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\s*(\d{1,2})",
-            label
-        )
+        days_to_visit.append({
+            "label": label,
+            "jour": day_name,
+            "date": get_date(
+                day_name,
+                day_number,
+                today
+            )
+        })
 
-        if match:
-            day_name = match.group(1)
-            day_number = int(match.group(2))
+    print("Jours détectés :")
 
-            days_to_visit.append({
-                "label": label,
-                "jour": day_name,
-                "date": get_date(
-                    day_name,
-                    day_number,
-                    today
-                )
-            })
+    for day in days_to_visit:
+        print(f"  {day['label']} -> {day['date']}")
 
     if len(days_to_visit) != 7:
-        print("ERREUR : impossible d'identifier les 7 jours.")
-        print("Boutons détectés :")
-
-        for i in range(controls.count()):
-            print(
-                normalize(controls.nth(i).inner_text())
-            )
 
         page.screenshot(
             path="electra_debug.png",
             full_page=True
         )
 
-        browser.close()
         raise RuntimeError(
-            "Les sélecteurs des jours doivent être adaptés."
+            f"7 jours attendus, "
+            f"{len(days_to_visit)} détectés."
         )
 
     print("7 jours identifiés.")
+
 
     # Parcours des jours
     for day in days_to_visit:

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electra à 0,39 €</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:34rem;margin:auto;padding:1rem}
+h1{font-size:2rem;margin:.2rem 0}
+h2{font-size:1.1rem;border-bottom:3px solid #12844f;margin-top:1.6rem}
+select{width:100%;font:inherit;padding:.6rem}
+li{font-size:1.3rem;padding:.2rem 0;font-variant-numeric:tabular-nums}
+ul{list-style:none;padding:0}
+</style>
+</head>
+<body>
+<h1>Recharge à 0,39 €</h1>
+<select id="s" aria-label="Station"></select>
+<p id="m">Chargement…</p>
+<div id="o"></div>
+<script>
+const $=i=>document.getElementById(i);
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+let data;
+function draw(){
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
+  const days={};
+  data.slots.filter(s=>s.ville===$('s').value&&s.date>=today&&s.puissance==='300 kW')
+    .forEach(s=>(days[s.date]??=[]).push(s));
+  $('o').replaceChildren();
+  for(const d of Object.keys(days).sort()){
+    const ul=document.createElement('ul');
+    days[d].sort((a,b)=>a.debut.localeCompare(b.debut)).forEach(s=>ul.append(el('li',s.debut+' – '+s.fin)));
+    $('o').append(el('h2',new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})),ul);
+  }
+  if(!$('o').children.length)$('o').textContent='Aucun créneau à 0,39 € relevé pour cette station.';
+}
+// Sur GitHub Pages, lit le fichier le plus récent du dépôt (public)
+const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1];
+const src=location.hostname.endsWith('.github.io')
+  ?`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/039.json`:'039.json';
+fetch(src+'?t='+Date.now(),{cache:'no-store'})
+  .then(r=>{if(!r.ok)throw 0;return r.json()})
+  .then(j=>{
+    data=j;
+    [...new Set(j.slots.map(s=>s.ville))].forEach(v=>$('s').add(new Option(v)));
+    $('m').textContent=j.maj?'Dernier relevé : '+new Date(j.maj).toLocaleString('fr-FR'):'';
+    $('s').onchange=draw;draw();
+  })
+  .catch(()=>$('m').textContent='Impossible de lire 039.json. Lancez d’abord le relevé dans l’onglet Actions.');
+</script>
+</body>
+</html>

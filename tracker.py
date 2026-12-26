@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 
 # Remplacez par l'URL exacte de votre station si vous en ciblez une précise
-URL = "https://stations.go-electra.com/fr/"
+#URL = "https://stations.go-electra.com/fr/"
+URL = "https://stations.go-electra.com/fr/evry-courcouronnes-cc-le-spot-evry"
 OUT = Path("039.json")
 
 data = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"slots": []}

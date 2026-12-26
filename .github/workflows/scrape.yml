@@ -45,6 +45,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Save results
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"

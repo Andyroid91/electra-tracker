@@ -1,4 +1,3 @@
-
 name: Electra 0.39 Tracker
 
 on:
@@ -6,36 +5,45 @@ on:
     - cron: "0 * * * *"  # Toutes les heures
   workflow_dispatch:
 
+concurrency:
+  group: electra-039-tracker
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   run:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      # Récupération du dépôt
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Installation de Python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
-      # Installation de Playwright et Chromium
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install playwright
           playwright install --with-deps chromium
 
-      # Exécution du tracker Electra
       - name: Run Electra tracker
         run: python tracker.py
 
-      # Enregistrement des résultats dans GitHub
+      - name: Upload debug screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: electra-debug-screenshots
+          path: "*.png"
+          if-no-files-found: ignore
+
       - name: Save results
         run: |
           git config user.name "github-actions"
@@ -49,4 +57,5 @@ jobs:
           fi
 
           git commit -m "Mise à jour des créneaux Electra 0.39"
+          git pull --rebase --autostash origin HEAD || true
           git push

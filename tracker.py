@@ -16,8 +16,12 @@ STATIONS = {
         "https://stations.go-electra.com/fr/"
         "evry-courcouronnes-cc-le-spot-evry"
     ),
-    # Ajoutez d'autres villes ici :
-    # "Ville": "https://stations.go-electra.com/fr/...",
+    "Courcouronnes Del Arte": (
+        "https://stations.go-electra.com/fr/courcouronnes-del-arte"
+    ),
+    "Évry Novotel": (
+        "https://stations.go-electra.com/fr/evry-courcouronnes-novotel"
+    ),
 }
 
 OUT = Path("039.json")
@@ -61,7 +65,7 @@ def normalize(text: str) -> str:
 
 def get_date(day_name: str, day_number: int, today) -> str:
     weekday = DAYS[day_name]
-    for offset in range(8):
+    for offset in range(-1, 8):
         candidate = today + timedelta(days=offset)
         if candidate.weekday() == weekday and candidate.day == day_number:
             return candidate.strftime("%Y-%m-%d")
@@ -215,6 +219,8 @@ def main() -> None:
     today = datetime.now(TZ).date()
     observed_at = datetime.now(TZ).isoformat()
     new_slots = []
+    refreshed = set()
+    errors = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -224,64 +230,87 @@ def main() -> None:
 
         try:
             for ville, url in STATIONS.items():
-                print(f"\n=== Station : {ville} ===")
+                station_slots, station_keys = [], set()
                 try:
-                    page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                    page.wait_for_load_state("networkidle", timeout=20000)
-                except PlaywrightTimeoutError:
-                    print("Avertissement : networkidle incomplet.")
+                    print(f"\n=== Station : {ville} ===")
+                    try:
+                        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                        page.wait_for_load_state("networkidle", timeout=20000)
+                    except PlaywrightTimeoutError:
+                        print("Avertissement : networkidle incomplet.")
 
-                page.wait_for_timeout(2000)
-                dismiss_axeptio(page, wait_ms=1500)
+                    page.wait_for_timeout(2000)
+                    dismiss_axeptio(page, wait_ms=1500)
 
-                body_text = page.locator("body").inner_text()
-                day_pattern = re.compile(r"\b(Sam|Dim|Lun|Mar|Mer|Jeu|Ven)\s+(\d{1,2})\b")
+                    body_text = page.locator("body").inner_text()
+                    day_pattern = re.compile(r"\b(Sam|Dim|Lun|Mar|Mer|Jeu|Ven)\s+(\d{1,2})\b")
 
-                days_to_visit = []
-                detected = set()
-                for day_name, day_num_str in day_pattern.findall(body_text):
-                    day_number = int(day_num_str)
-                    label = f"{day_name} {day_number}"
-                    if label in detected:
-                        continue
-                    detected.add(label)
-                    days_to_visit.append({
-                        "label": label,
-                        "jour": day_name,
-                        "date": get_date(day_name, day_number, today),
-                    })
-
-                if len(days_to_visit) != 7:
-                    save_debug(page, f"electra_debug_{ville}.png")
-                    raise RuntimeError(f"{ville} : 7 jours attendus, {len(days_to_visit)} détectés.")
-
-                for day in days_to_visit:
-                    print(f"\nJour : {day['label']} ({day['date']})")
-                    click_day(page, day["label"])
-
-                    for power in POWERS:
-                        power_button = find_power_button(page, power)
-                        if power_button is None:
-                            print(f"  ATTENTION : {power} introuvable.")
+                    days_to_visit = []
+                    detected = set()
+                    for day_name, day_num_str in day_pattern.findall(body_text):
+                        day_number = int(day_num_str)
+                        label = f"{day_name} {day_number}"
+                        if label in detected:
                             continue
+                        detected.add(label)
+                        days_to_visit.append({
+                            "label": label,
+                            "jour": day_name,
+                            "date": get_date(day_name, day_number, today),
+                        })
 
-                        safe_click(page, power_button, f"{ville} {power}")
-                        page.wait_for_timeout(1200)
+                    if len(days_to_visit) != 7:
+                        save_debug(page, f"electra_debug_{ville}.png")
+                        raise RuntimeError(f"{ville} : 7 jours attendus, {len(days_to_visit)} détectés.")
 
-                        for slot in extract_slots(page):
-                            new_slots.append({
-                                "ville": ville,
-                                "jour": day["label"],
-                                "date": day["date"],
-                                "puissance": power,
-                                "debut": slot["debut"],
-                                "fin": slot["fin"],
-                                "prix": slot["prix"],
-                                "observe_le": observed_at,
-                            })
-                            print(f"  TROUVÉ : {power} {slot['debut']}-{slot['fin']} @ 0,39 €")
+                    for day in days_to_visit:
+                        print(f"\nJour : {day['label']} ({day['date']})")
+                        click_day(page, day["label"])
+
+                        for power in POWERS:
+                            power_button = find_power_button(page, power)
+                            if power_button is None:
+                                print(f"  ATTENTION : {power} introuvable.")
+                                continue
+
+                            safe_click(page, power_button, f"{ville} {power}")
+                            page.wait_for_timeout(1200)
+
+                            # Attend la grille horaire avant de la lire
+                            page.wait_for_function(
+                                r"""() => /\d{2}:\d{2}\s*[-–]\s*\d{2}:\d{2}\s+\d+[,.]\d{2}\s*€/
+                                    .test(document.body.innerText)"""
+                            )
+                            station_keys.add((ville, day["date"], power))
+
+                            for slot in extract_slots(page):
+                                station_slots.append({
+                                    "ville": ville,
+                                    "jour": day["label"],
+                                    "date": day["date"],
+                                    "puissance": power,
+                                    "debut": slot["debut"],
+                                    "fin": slot["fin"],
+                                    "prix": slot["prix"],
+                                    "observe_le": observed_at,
+                                })
+                                print(f"  TROUVÉ : {power} {slot['debut']}-{slot['fin']} @ 0,39 €")
+                except Exception as error:
+                    print(f"ERREUR {ville} : {error}")
+                    save_debug(page, f"electra_debug_{ville}.png")
+                    errors.append(ville)
+                    continue
+                new_slots += station_slots
+                refreshed |= station_keys
         finally:
             browser.close()
+
+    # Si un tarif a changé, l'ancien créneau du même jour est retiré
+    data["slots"] = [
+        s for s in data["slots"]
+        if (s.get("ville"), s.get("date"), s.get("puissance")) not in refreshed
+    ]
+    data["maj"] = observed_at
 
     existing_keys = {
         (
@@ -321,6 +350,8 @@ def main() -> None:
 
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nTerminé : {len(new_slots)} détectés, {added} ajoutés, total {len(data['slots'])}.")
+    if errors:
+        raise SystemExit(f"Stations en échec : {', '.join(errors)}")
 
 
 if __name__ == "__main__":

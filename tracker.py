@@ -25,6 +25,9 @@ STATIONS = {
     "Corbeil-DiscountCenter": (
         "https://stations.go-electra.com/fr/corbeil-essonnes-discount-center"
     ),
+   "Viry-Chatillon ELeclrec": (
+        "https://stations.go-electra.com/fr/viry-chatillon-e-leclerc"
+    ),
 }
 
 OUT = Path("039.json")

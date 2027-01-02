@@ -22,7 +22,7 @@ STATIONS = {
     "Évry Novotel": (
         "https://stations.go-electra.com/fr/evry-courcouronnes-novotel"
     ),
-    "Corbeil-Essonnes Discount": (
+    "Corbeil-DiscountCenter": (
         "https://stations.go-electra.com/fr/corbeil-essonnes-discount-center"
     ),
 }
